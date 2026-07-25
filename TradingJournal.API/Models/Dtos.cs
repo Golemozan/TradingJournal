@@ -1,0 +1,135 @@
+namespace TradingJournal.API.Models;
+
+public class TradeUpsertRequest
+{
+    public string Title { get; set; } = "";
+    public DateTime TradeDate { get; set; }
+    public string Symbol { get; set; } = "";
+    public TradeDirection Direction { get; set; }
+
+    public decimal EntryPrice { get; set; }
+    public decimal? ExitPrice { get; set; }
+    public decimal? StopLoss { get; set; }
+    public decimal? TakeProfit { get; set; }
+    public decimal PositionSize { get; set; }
+
+    // If provided (non-null), treated as a manual override and persisted as-is.
+    // If null, the server computes it from price fields.
+    public decimal? PnL { get; set; }
+    public decimal? RMultiple { get; set; }
+
+    public string? Strategy { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class TradeResponse
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public DateTime TradeDate { get; set; }
+    public string Symbol { get; set; } = "";
+    public TradeDirection Direction { get; set; }
+
+    public decimal EntryPrice { get; set; }
+    public decimal? ExitPrice { get; set; }
+    public decimal? StopLoss { get; set; }
+    public decimal? TakeProfit { get; set; }
+    public decimal PositionSize { get; set; }
+
+    public decimal? PnL { get; set; }
+    public decimal? RMultiple { get; set; }
+
+    public string? Strategy { get; set; }
+    public string? Notes { get; set; }
+
+    public bool HasChartImage { get; set; }
+    public bool HasPnlImage { get; set; }
+
+    public string Outcome { get; set; } = "open"; // win | loss | breakeven | open
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public static TradeResponse FromEntity(Trade t) => new()
+    {
+        Id = t.Id,
+        Title = t.Title,
+        TradeDate = t.TradeDate,
+        Symbol = t.Symbol,
+        Direction = t.Direction,
+        EntryPrice = t.EntryPrice,
+        ExitPrice = t.ExitPrice,
+        StopLoss = t.StopLoss,
+        TakeProfit = t.TakeProfit,
+        PositionSize = t.PositionSize,
+        PnL = t.PnL,
+        RMultiple = t.RMultiple,
+        Strategy = t.Strategy,
+        Notes = t.Notes,
+        HasChartImage = !string.IsNullOrEmpty(t.ChartImagePath),
+        HasPnlImage = !string.IsNullOrEmpty(t.PnlImagePath),
+        Outcome = Services.TradeCalculationService.ClassifyOutcome(t.PnL, t.ExitPrice),
+        CreatedAt = t.CreatedAt,
+        UpdatedAt = t.UpdatedAt,
+    };
+}
+
+public class TradeFilterQuery
+{
+    public string? Symbol { get; set; }
+    public TradeDirection? Direction { get; set; }
+    public string? Strategy { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+    public string? Outcome { get; set; } // win | loss | breakeven | open
+    public string? Search { get; set; }
+}
+
+public class StatsSummaryDto
+{
+    public int TotalTrades { get; set; }
+    public double WinRate { get; set; }
+    public decimal TotalPnl { get; set; }
+    public decimal AvgWin { get; set; }
+    public decimal AvgLoss { get; set; }
+    public double AvgRMultiple { get; set; }
+    public TradeResponse? BestTrade { get; set; }
+    public TradeResponse? WorstTrade { get; set; }
+    public double? ProfitFactor { get; set; }
+}
+
+public class EquityPointDto
+{
+    public DateTime Date { get; set; }
+    public decimal CumulativePnl { get; set; }
+}
+
+public class StrategyStatDto
+{
+    public string Strategy { get; set; } = "";
+    public int Trades { get; set; }
+    public double WinRate { get; set; }
+    public decimal TotalPnl { get; set; }
+    public double AvgRMultiple { get; set; }
+}
+
+public class DirectionStatDto
+{
+    public int Trades { get; set; }
+    public double WinRate { get; set; }
+    public decimal TotalPnl { get; set; }
+}
+
+public class DirectionStatsResponse
+{
+    public DirectionStatDto Long { get; set; } = new();
+    public DirectionStatDto Short { get; set; } = new();
+}
+
+public class MonthlyStatDto
+{
+    public string Month { get; set; } = ""; // "2026-07"
+    public int Trades { get; set; }
+    public double WinRate { get; set; }
+    public decimal TotalPnl { get; set; }
+}

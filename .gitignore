@@ -1,0 +1,17 @@
+tradingjournal.db
+tradingjournal.db-shm
+tradingjournal.db-wal
+bin/
+obj/
+node_modules/
+dist/
+.env
+
+# build artefaktlari
+*.tsbuildinfo
+
+# yuklenen gorseller
+App_Data/
+
+# yerel veritabani yedekleri
+backups/
