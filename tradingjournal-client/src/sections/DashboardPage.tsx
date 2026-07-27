@@ -130,8 +130,18 @@ export default function DashboardPage() {
           <Stat label="Ort. R-Multiple" value={noTrades ? "—" : formatR(summary?.avgRMultiple)} accent="accent" />
           <Stat
             label="Profit Factor"
-            // Hic trade yokken "∞" gulunc duruyordu; yokluk dili her yerde "—".
-            value={noTrades ? "—" : summary?.profitFactor != null ? summary.profitFactor.toFixed(2) : "∞"}
+            // Sunucu profitFactor'u kayip yokken null donuyor. Bunu dogrudan "∞"
+            // yapmak, hic kazanc da yokken (yalnizca basabas ya da acik trade'ler)
+            // "sonsuz kar carpani" gosteriyordu. Sonsuz ancak gercek kazanc varsa.
+            value={
+              noTrades
+                ? "—"
+                : summary?.profitFactor != null
+                  ? summary.profitFactor.toFixed(2)
+                  : (summary?.avgWin ?? 0) > 0
+                    ? "∞"
+                    : "—"
+            }
             sub={
               noTrades
                 ? undefined

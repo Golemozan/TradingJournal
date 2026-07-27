@@ -221,9 +221,19 @@ public class TradesController(AppDbContext db) : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(filter.Strategy))
         {
-            // Strateji etiketi serbest metin; "Breakout" ile "breakout" ayni etiket.
-            var pattern = EscapeLike(filter.Strategy);
-            query = query.Where(t => t.Strategy != null && EF.Functions.Like(t.Strategy, pattern, "\\"));
+            if (string.Equals(filter.Strategy, TradeConstants.UntaggedStrategy, StringComparison.OrdinalIgnoreCase))
+            {
+                // Istatistiklerdeki "(etiketsiz)" grubu arayuzde secilebilir bir filtre
+                // olarak gorunuyor, ama hicbir kayitta Strategy alani birebir bu metin
+                // degil -- filtre her zaman bos liste donuyordu.
+                query = query.Where(t => t.Strategy == null || t.Strategy.Trim() == "");
+            }
+            else
+            {
+                // Strateji etiketi serbest metin; "Breakout" ile "breakout" ayni etiket.
+                var pattern = EscapeLike(filter.Strategy);
+                query = query.Where(t => t.Strategy != null && EF.Functions.Like(t.Strategy, pattern, "\\"));
+            }
         }
 
         if (filter.From is not null)

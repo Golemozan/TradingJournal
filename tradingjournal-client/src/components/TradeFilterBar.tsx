@@ -9,10 +9,13 @@ const directionOptions: { value: TradeDirection | "all"; label: string }[] = [
   { value: "Short", label: "Short" },
 ];
 
+// Basabas trade'ler tabloda "Başabaş" olarak gosteriliyor ve win rate paydasina
+// giriyor; filtrede secenek olmayinca gorulen ama ayiklanamayan bir kategoriydi.
 const outcomeOptions: { value: Outcome | "all"; label: string }[] = [
   { value: "all", label: "Tümü" },
   { value: "win", label: "Kazanç" },
   { value: "loss", label: "Kayıp" },
+  { value: "breakeven", label: "Başabaş" },
   { value: "open", label: "Açık" },
 ];
 

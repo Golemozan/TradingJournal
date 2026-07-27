@@ -61,8 +61,14 @@ public class StatsController(AppDbContext db) : ControllerBase
     {
         var trades = await TradesController.ApplyFilter(db.Trades.AsQueryable(), filter).ToListAsync();
 
+        // Gruplama harf duyarli olursa "Breakout" ve "breakout" iki ayri bar oluyor,
+        // ama filtre (LIKE) ikisini tek grup gibi dondurup her iki barin da rakamiyla
+        // uyusmayan bir liste gosteriyordu. Gruplama da harf duyarsiz olmali.
+        // Etiket olarak grubun ilk gorulen yazimi kullaniliyor.
         var groups = trades
-            .GroupBy(t => string.IsNullOrWhiteSpace(t.Strategy) ? "(etiketsiz)" : t.Strategy)
+            .GroupBy(
+                t => string.IsNullOrWhiteSpace(t.Strategy) ? TradeConstants.UntaggedStrategy : t.Strategy,
+                StringComparer.OrdinalIgnoreCase)
             .Select(g =>
             {
                 var closed = g.Where(t => t.ExitPrice != null).ToList();

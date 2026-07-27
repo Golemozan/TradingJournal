@@ -111,8 +111,10 @@ public class TradeResponse
     };
 }
 
-public class TradeFilterQuery
+public class TradeFilterQuery : IValidatableObject
 {
+    public static readonly string[] ValidOutcomes = ["win", "loss", "breakeven", "open"];
+
     public string? Symbol { get; set; }
     public TradeDirection? Direction { get; set; }
     public string? Strategy { get; set; }
@@ -120,6 +122,22 @@ public class TradeFilterQuery
     public DateTime? To { get; set; }
     public string? Outcome { get; set; } // win | loss | breakeven | open
     public string? Search { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext _)
+    {
+        // Taninmayan bir outcome degeri filtreyi sessizce devre disi birakip tum
+        // kayitlari donduruyordu. Filtreler URL'de tutuldugu icin eski ya da elle
+        // duzenlenmis bir link, "filtre aktif" gorunurken filtresiz liste gosteriyordu.
+        if (!string.IsNullOrWhiteSpace(Outcome) && !ValidOutcomes.Contains(Outcome))
+            yield return new ValidationResult(
+                $"Geçersiz sonuç filtresi. Geçerli değerler: {string.Join(", ", ValidOutcomes)}.",
+                [nameof(Outcome)]);
+
+        if (From is not null && To is not null && From > To)
+            yield return new ValidationResult(
+                "Başlangıç tarihi bitiş tarihinden sonra olamaz.",
+                [nameof(From), nameof(To)]);
+    }
 }
 
 public class StatsSummaryDto

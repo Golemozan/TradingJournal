@@ -7,6 +7,7 @@ import { useCreateTrade, useDeleteTrade, useUpdateTrade } from "../hooks/useTrad
 import { useDeleteAttachment, useUploadAttachment } from "../hooks/useAttachments";
 import { useToast } from "../hooks/useToast";
 import { tradesApi } from "../api/trades";
+import { describeApiError } from "../api/axios";
 import { computePnl, computeRMultiple } from "../utils/calc";
 import type { Trade, TradeDirection } from "../types";
 
@@ -31,7 +32,10 @@ interface FormState {
   notes: string;
 }
 
-const emptyForm: FormState = {
+// Sabit degil fonksiyon: modul seviyesinde bir kez hesaplanirsa sekme gece
+// yarisini gecince "yeni trade" formu dunun tarihiyle aciliyor ve alan dolu
+// gorundugu icin fark edilmeden kaydediliyor.
+const emptyForm = (): FormState => ({
   title: "",
   tradeDate: todayIso(),
   symbol: "",
@@ -43,7 +47,7 @@ const emptyForm: FormState = {
   positionSize: "1",
   strategy: "",
   notes: "",
-};
+});
 
 function toFormState(trade: Trade): FormState {
   return {
@@ -106,7 +110,7 @@ export default function TradePanel({
 
   useEffect(() => {
     if (!open) return;
-    setForm(trade ? toFormState(trade) : emptyForm);
+    setForm(trade ? toFormState(trade) : emptyForm());
     setPnlOverride(trade ? detectPnlOverride(trade) : null);
     setChartFile(null);
     setPnlFile(null);
@@ -174,9 +178,28 @@ export default function TradePanel({
       return;
     }
 
+    // Sunucu bunlari zaten reddediyor, ama sadece "zorunlu alan bos mu" bakmak
+    // 0'i gecirip kullaniciya sunucudan donen hatayi bekletiyordu.
+    const positives: [string, number | null][] = [
+      ["Giriş fiyatı", entry],
+      ["Pozisyon büyüklüğü", size],
+      ["Çıkış fiyatı", num(form.exitPrice)],
+      ["Stop loss", num(form.stopLoss)],
+      ["Take profit", num(form.takeProfit)],
+    ];
+    for (const [label, value] of positives) {
+      if (value !== null && !(value > 0)) {
+        toast.error(`${label} 0'dan büyük olmalı.`);
+        return;
+      }
+    }
+
     const payload = {
       title: form.title.trim(),
-      tradeDate: new Date(form.tradeDate).toISOString(),
+      // Tarihi "Z" ile gondermek onu UTC gece yarisi yapiyor; negatif UTC farki
+      // olan bir saat diliminde liste bir onceki gunu gosterirken aylik istatistik
+      // dogru ayi sayiyordu. Saat dilimi eki olmadan gonderiliyor -- tarih neyse o.
+      tradeDate: `${form.tradeDate}T00:00:00`,
       symbol: form.symbol.trim().toUpperCase(),
       direction: form.direction,
       entryPrice: entry,
@@ -202,8 +225,8 @@ export default function TradePanel({
         : await createTrade.mutateAsync(payload);
       savedId = saved.id;
       setSavedTradeId(saved.id);
-    } catch {
-      toast.error("Trade kaydedilemedi, tekrar dene.");
+    } catch (err) {
+      toast.error(describeApiError(err, "Trade kaydedilemedi, tekrar dene."));
       return;
     }
 
@@ -213,8 +236,13 @@ export default function TradePanel({
 
       if (pnlFile) await uploadAttachment.mutateAsync({ id: savedId, slot: "pnl", file: pnlFile });
       else if (removePnl) await deleteAttachment.mutateAsync({ id: savedId, slot: "pnl" });
-    } catch {
-      toast.error("Trade kaydedildi ama görsel yüklenemedi — tekrar dene, trade tekrar oluşturulmayacak.");
+    } catch (err) {
+      toast.error(
+        describeApiError(
+          err,
+          "Trade kaydedildi ama görsel yüklenemedi — tekrar dene, trade tekrar oluşturulmayacak."
+        )
+      );
       return;
     }
 
@@ -250,11 +278,12 @@ export default function TradePanel({
       <form id="trade-form" onSubmit={handleSubmit} className="flex h-full flex-col gap-6 lg:flex-row">
         {/* Left: trade data */}
         <div className="flex w-full flex-col gap-4 lg:w-[46%]">
-          <Input label="Başlık" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="ör. BTC breakout retest" required />
+          {/* Sunucu limitleri: baslik 200, sembol 32, strateji 64, not 10000. */}
+          <Input label="Başlık" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="ör. BTC breakout retest" maxLength={200} required />
 
           <div className="grid grid-cols-2 gap-3">
             <Input label="Tarih" type="date" value={form.tradeDate} onChange={(e) => set("tradeDate", e.target.value)} required />
-            <Input label="Sembol" value={form.symbol} onChange={(e) => set("symbol", e.target.value)} placeholder="BTCUSDT" required />
+            <Input label="Sembol" value={form.symbol} onChange={(e) => set("symbol", e.target.value)} placeholder="BTCUSDT" maxLength={32} required />
           </div>
 
           <div>
@@ -281,7 +310,7 @@ export default function TradePanel({
 
           <div className="grid grid-cols-2 gap-3">
             <Input label="Pozisyon Büyüklüğü" type="number" step="any" value={form.positionSize} onChange={(e) => set("positionSize", e.target.value)} required />
-            <Input label="Strateji" value={form.strategy} onChange={(e) => set("strategy", e.target.value)} placeholder="ör. Breakout" />
+            <Input label="Strateji" value={form.strategy} onChange={(e) => set("strategy", e.target.value)} placeholder="ör. Breakout" maxLength={64} />
           </div>
 
           <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
@@ -324,6 +353,7 @@ export default function TradePanel({
             value={form.notes}
             onChange={(e) => set("notes", e.target.value)}
             placeholder="Kurulum, giriş gerekçesi, duygu durumu, çıkarılan ders..."
+            maxLength={10000}
             className="min-h-40"
           />
 
