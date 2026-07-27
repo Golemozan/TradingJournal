@@ -82,4 +82,10 @@ app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 var port = Environment.GetEnvironmentVariable("PORT") ?? "5000";
-app.Run($"http://0.0.0.0:{port}");
+
+// Bu API'de auth yok. 0.0.0.0'a baglanirsa ayni yerel agdaki herkes trade'leri
+// okuyabilir ve silebilirdi, o yuzden varsayilan yalnizca bu makine.
+// Buluta ya da telefondan erisime acilacaksa HOST=0.0.0.0 verilir -- ama o adimda
+// once auth eklenmeli, bu degisken tek basina guvenlik saglamaz.
+var host = Environment.GetEnvironmentVariable("HOST") ?? "127.0.0.1";
+app.Run($"http://{host}:{port}");
