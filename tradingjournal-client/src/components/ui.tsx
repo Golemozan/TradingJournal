@@ -286,6 +286,22 @@ export function formatMoney(value: number | null | undefined, opts: { signed?: b
   return `${sign}${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/**
+ * Fiyatlari buyukluklerine gore anlamli basamakla basar.
+ * Ham basildiginda 67234.5 ile 0.000012 ayni kolonda hizalanmiyordu.
+ */
+export function formatPrice(value: number | null | undefined) {
+  if (value === null || value === undefined) return "—";
+  const abs = Math.abs(value);
+  const digits = abs >= 100 ? 2 : abs >= 1 ? 4 : 6;
+  return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+export function formatPercent(value: number | null | undefined, digits = 1) {
+  if (value === null || value === undefined) return "—";
+  return `${value.toFixed(digits)}%`;
+}
+
 export function formatR(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
   const sign = value > 0 ? "+" : "";

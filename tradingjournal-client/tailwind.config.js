@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: "class",
+  // Not: darkMode ayari yok — tema kosulsuz koyu (bkz. index.css).
+  // "class" birakmak, kodda tek bir dark: sinifi yokken ileride yaniltirdi.
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -25,7 +26,12 @@ export default {
         // Trading semantics — the only colors that carry real meaning in a journal.
         profit: "#22C55E", // wins / positive PnL / long
         loss: "#EF4444", // losses / negative PnL / short
-        neutral: "#94A3B8", // breakeven / open / no data
+
+        // DIKKAT: burada "neutral" TANIMLAMA. Tailwind extend, bir olcegin
+        // (neutral: {50..950}) uzerine duz string yazilinca birlestirmez,
+        // komple ezer — text-neutral-400 gibi 60+ sinif sessizce hic CSS
+        // uretmez ve tum metin hiyerarsisi duzlesir. Ayri isim kullan:
+        muted: "#94A3B8", // breakeven / open / no data
 
         long: "#22C55E",
         short: "#F97316",

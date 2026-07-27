@@ -29,7 +29,16 @@ export default function TradesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSymbol]);
 
-  const { data: trades, isLoading } = useTradesList(filters);
+  // Filtreler URL'de tutuluyor. Geri/ileri tusu ya da kayitli bir link
+  // acildiginda liste yeni filtreye gecerken input eski degerde kaliyordu —
+  // gorunen filtre ile gercek filtre ayrisiyordu.
+  useEffect(() => {
+    const fromUrl = filters.symbol ?? "";
+    if (fromUrl !== debouncedSymbol) setSymbolInput(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.symbol]);
+
+  const { data: trades, isLoading, isError, refetch } = useTradesList(filters);
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
@@ -46,13 +55,12 @@ export default function TradesPage() {
 
   return (
     <div className="relative flex flex-col gap-5 pb-24">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-neutral-50">Trade'ler</h1>
-          <p className="text-sm text-neutral-500">
-            {trades ? `${trades.length} kayıt` : "Yükleniyor..."}
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold text-neutral-50">Trade'ler</h1>
+        {/* Uc durum ayri: hata halinde sonsuza kadar "Yukleniyor..." yaziyordu. */}
+        <p className="text-sm text-neutral-500">
+          {isLoading ? "Yükleniyor…" : isError ? "Yüklenemedi" : `${trades?.length ?? 0} kayıt`}
+        </p>
       </div>
 
       <TradeFilterBar
@@ -69,13 +77,18 @@ export default function TradesPage() {
         to={filters.to}
         onTo={setTo}
         hasActiveFilters={hasActiveFilters}
-        onClear={() => {
-          setSymbolInput("");
-          clearFilters();
-        }}
+        onClear={clearFilters}
       />
 
-      <TradeTable trades={trades} isLoading={isLoading} onSelect={openEdit} />
+      <TradeTable
+        trades={trades}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+        onSelect={openEdit}
+      />
 
       <button
         type="button"

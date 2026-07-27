@@ -1,45 +1,103 @@
+import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { EmptyState } from "./ui";
+import { EmptyState, Skeleton, formatMoney } from "./ui";
+import { CHART, TOOLTIP_LABEL_STYLE, TOOLTIP_STYLE, formatAxisNumber } from "../theme/chart";
 import { TrendingUp } from "lucide-react";
 import type { EquityPoint } from "../types";
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" });
+function fmtDate(ts: number) {
+  return new Date(ts).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" });
 }
 
-export default function EquityCurveChart({ points }: { points: EquityPoint[] | undefined }) {
+function fmtFullDate(ts: number) {
+  return new Date(ts).toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" });
+}
+
+export default function EquityCurveChart({
+  points,
+  isLoading = false,
+  isError = false,
+}: {
+  points: EquityPoint[] | undefined;
+  isLoading?: boolean;
+  isError?: boolean;
+}) {
+  // Gradient id'leri global SVG isim alaninda yasiyor; grafik ikinci kez
+  // render edilirse sabit id'ler birbirini ezerdi.
+  const fillId = useId();
+  const strokeId = useId();
+
+  if (isError) {
+    return (
+      <EmptyState icon={TrendingUp} tone="error" title="Equity eğrisi yüklenemedi">
+        Sunucuya ulaşılamadı.
+      </EmptyState>
+    );
+  }
+  if (isLoading && !points) return <Skeleton className="h-[260px] w-full" />;
   if (!points || points.length === 0) {
-    return <EmptyState icon={TrendingUp} title="Henüz kapanmış trade yok">Equity eğrisi ilk kapanan trade'den sonra çizilir.</EmptyState>;
+    return (
+      <EmptyState icon={TrendingUp} title="Henüz kapanmış trade yok">
+        Equity eğrisi ilk kapanan trade'den sonra çizilir.
+      </EmptyState>
+    );
   }
 
-  const data = points.map((p) => ({ date: fmtDate(p.date), value: p.cumulativePnl }));
-  const isPositive = data[data.length - 1].value >= 0;
+  const data = points.map((p) => ({ ts: new Date(p.date).getTime(), value: p.cumulativePnl }));
+
+  // Egriyi son noktanin isaretine gore tek renge boyamak yaniltici olurdu:
+  // -5000'e inip +50 ile kapanan bir egri bastan sona yesil gorunurdu.
+  // Bunun yerine gradyani sifir seviyesinde bolup ustunu kar, altini zarar
+  // rengiyle ciziyoruz.
+  const values = data.map((d) => d.value);
+  const max = Math.max(...values, 0);
+  const min = Math.min(...values, 0);
+  const zeroOffset = max === min ? 1 : max / (max - min);
 
   return (
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <defs>
-          <linearGradient id="equityFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={isPositive ? "#22C55E" : "#EF4444"} stopOpacity={0.35} />
-            <stop offset="100%" stopColor={isPositive ? "#22C55E" : "#EF4444"} stopOpacity={0} />
+          {/* Dolgu: sifirin ustu yesilden saydama, alti saydamdan kirmiziya. */}
+          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={CHART.profit} stopOpacity={0.35} />
+            <stop offset={`${zeroOffset * 100}%`} stopColor={CHART.profit} stopOpacity={0.02} />
+            <stop offset={`${zeroOffset * 100}%`} stopColor={CHART.loss} stopOpacity={0.02} />
+            <stop offset="100%" stopColor={CHART.loss} stopOpacity={0.35} />
+          </linearGradient>
+          {/* Cizgi: ayni noktada sert gecis. */}
+          <linearGradient id={strokeId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset={`${zeroOffset * 100}%`} stopColor={CHART.profit} />
+            <stop offset={`${zeroOffset * 100}%`} stopColor={CHART.loss} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-        <XAxis dataKey="date" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
-        <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" />
+        <CartesianGrid strokeDasharray="3 3" stroke={CHART.gridLine} vertical={false} />
+        {/* Zaman ekseni gercek olcekli: yogun ve seyrek donemler ayirt edilsin. */}
+        <XAxis
+          dataKey="ts"
+          type="number"
+          scale="time"
+          domain={["dataMin", "dataMax"]}
+          tickFormatter={fmtDate}
+          tick={{ fill: CHART.axisTick, fontSize: 11 }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fill: CHART.axisTick, fontSize: 11 }}
+          tickFormatter={formatAxisNumber}
+          axisLine={false}
+          tickLine={false}
+          width={64}
+        />
+        <ReferenceLine y={0} stroke={CHART.zeroLine} />
         <Tooltip
-          contentStyle={{ background: "#131A26", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, fontSize: 12 }}
-          labelStyle={{ color: "#94A3B8" }}
-          formatter={(value) => [Number(value).toFixed(2), "Kümülatif PnL"]}
+          contentStyle={TOOLTIP_STYLE}
+          labelStyle={TOOLTIP_LABEL_STYLE}
+          labelFormatter={(ts) => fmtFullDate(Number(ts))}
+          formatter={(value) => [formatMoney(Number(value), { signed: true }), "Kümülatif PnL"]}
         />
-        <Area
-          type="monotone"
-          dataKey="value"
-          stroke={isPositive ? "#22C55E" : "#EF4444"}
-          strokeWidth={2}
-          fill="url(#equityFill)"
-        />
+        <Area type="monotone" dataKey="value" stroke={`url(#${strokeId})`} strokeWidth={2} fill={`url(#${fillId})`} />
       </AreaChart>
     </ResponsiveContainer>
   );
