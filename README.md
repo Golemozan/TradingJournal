@@ -35,7 +35,21 @@ Tarayıcıda `http://localhost:5173` aç.
 - Dashboard: win rate, toplam PnL, equity curve, long/short dağılımı, strateji bazlı PnL, aylık özet, en iyi/en kötü trade.
 - Filtreleme: sembol, yön, strateji, tarih aralığı, kazanç/kayıp/açık durumu.
 
+## Güvenlik notu
+
+Bu API'de **auth yok**. Bu yüzden varsayılan olarak yalnızca `127.0.0.1`'e bağlanır —
+sadece uygulamayı çalıştıran makineden erişilebilir.
+
+`HOST` ve `PORT` ortam değişkenleriyle değiştirilebilir:
+
+```
+HOST=0.0.0.0 PORT=8080 dotnet run
+```
+
+Ama `HOST=0.0.0.0` vermek, aynı ağdaki herkesin trade kayıtlarını okuyup silebilmesi
+demektir. Bunu yapmadan önce auth eklenmeli.
+
 ## Kapsam dışı (bilinçli olarak)
 
-- Auth/API-key middleware yok — FitTrack'in aksine, tek kullanıcı yerel kullanım için.
+- Auth/API-key middleware yok — tek kullanıcı, yerel kullanım için tasarlandı.
 - Deploy/Docker/Railway hazırlığı henüz yapılmadı — ayrı bir adım olarak planlanıyor.
