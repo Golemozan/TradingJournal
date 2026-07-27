@@ -1,10 +1,23 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace TradingJournal.API.Models;
 
-public class TradeUpsertRequest
+// Dogrulama sadece formda vardi; API'ye dogrudan giden bos baslikli ya da
+// sifir pozisyon buyuklugu olan bir kayit sessizce kabul ediliyor, sonra
+// istatistikleri (win rate, R-multiple) bozuyordu.
+public class TradeUpsertRequest : IValidatableObject
 {
+    [Required(ErrorMessage = "Başlık zorunlu.")]
+    [MaxLength(200)]
     public string Title { get; set; } = "";
+
     public DateTime TradeDate { get; set; }
+
+    [Required(ErrorMessage = "Sembol zorunlu.")]
+    [MaxLength(32)]
     public string Symbol { get; set; } = "";
+
+    [EnumDataType(typeof(TradeDirection), ErrorMessage = "Yön Long ya da Short olmalı.")]
     public TradeDirection Direction { get; set; }
 
     public decimal EntryPrice { get; set; }
@@ -18,8 +31,32 @@ public class TradeUpsertRequest
     public decimal? PnL { get; set; }
     public decimal? RMultiple { get; set; }
 
+    [MaxLength(64)]
     public string? Strategy { get; set; }
+
+    [MaxLength(10_000)]
     public string? Notes { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext _)
+    {
+        if (EntryPrice <= 0)
+            yield return new ValidationResult("Giriş fiyatı 0'dan büyük olmalı.", [nameof(EntryPrice)]);
+
+        if (PositionSize <= 0)
+            yield return new ValidationResult("Pozisyon büyüklüğü 0'dan büyük olmalı.", [nameof(PositionSize)]);
+
+        if (ExitPrice is <= 0)
+            yield return new ValidationResult("Çıkış fiyatı 0'dan büyük olmalı.", [nameof(ExitPrice)]);
+
+        if (StopLoss is <= 0)
+            yield return new ValidationResult("Stop loss 0'dan büyük olmalı.", [nameof(StopLoss)]);
+
+        if (TakeProfit is <= 0)
+            yield return new ValidationResult("Take profit 0'dan büyük olmalı.", [nameof(TakeProfit)]);
+
+        if (TradeDate == default)
+            yield return new ValidationResult("Tarih zorunlu.", [nameof(TradeDate)]);
+    }
 }
 
 public class TradeResponse

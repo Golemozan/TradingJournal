@@ -200,16 +200,31 @@ public class TradesController(AppDbContext db) : ControllerBase
             rMultipleProvided: request.RMultiple is not null);
     }
 
+    // string.Contains, SQLite'ta instr()'e cevrilir ve buyuk/kucuk harf duyarlidir.
+    // Semboller kayitta uppercase'e cevrildigi icin "btc" yazan hicbir sey bulamiyordu.
+    // LIKE ise SQLite'ta ASCII icin harf duyarsiz — arama alanlari onu kullansin.
+    private static string LikeContains(string term) => $"%{EscapeLike(term)}%";
+
+    private static string EscapeLike(string term) =>
+        term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
     public static IQueryable<Trade> ApplyFilter(IQueryable<Trade> query, TradeFilterQuery filter)
     {
         if (!string.IsNullOrWhiteSpace(filter.Symbol))
-            query = query.Where(t => t.Symbol.Contains(filter.Symbol));
+        {
+            var pattern = LikeContains(filter.Symbol);
+            query = query.Where(t => EF.Functions.Like(t.Symbol, pattern, "\\"));
+        }
 
         if (filter.Direction is not null)
             query = query.Where(t => t.Direction == filter.Direction);
 
         if (!string.IsNullOrWhiteSpace(filter.Strategy))
-            query = query.Where(t => t.Strategy == filter.Strategy);
+        {
+            // Strateji etiketi serbest metin; "Breakout" ile "breakout" ayni etiket.
+            var pattern = EscapeLike(filter.Strategy);
+            query = query.Where(t => t.Strategy != null && EF.Functions.Like(t.Strategy, pattern, "\\"));
+        }
 
         if (filter.From is not null)
             query = query.Where(t => t.TradeDate >= filter.From.Value);
@@ -218,10 +233,13 @@ public class TradesController(AppDbContext db) : ControllerBase
             query = query.Where(t => t.TradeDate <= filter.To.Value);
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var pattern = LikeContains(filter.Search);
             query = query.Where(t =>
-                t.Title.Contains(filter.Search) ||
-                t.Symbol.Contains(filter.Search) ||
-                (t.Notes != null && t.Notes.Contains(filter.Search)));
+                EF.Functions.Like(t.Title, pattern, "\\") ||
+                EF.Functions.Like(t.Symbol, pattern, "\\") ||
+                (t.Notes != null && EF.Functions.Like(t.Notes, pattern, "\\")));
+        }
 
         query = filter.Outcome switch
         {

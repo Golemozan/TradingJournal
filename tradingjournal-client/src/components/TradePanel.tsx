@@ -10,7 +10,12 @@ import { tradesApi } from "../api/trades";
 import { computePnl, computeRMultiple } from "../utils/calc";
 import type { Trade, TradeDirection } from "../types";
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+// toISOString() UTC verir; TR'de gece yarisi ile 03:00 arasinda form bir onceki
+// gunu acardi. Tarih alani her zaman kullanicinin takvim gunu olmali.
+const todayIso = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
 
 interface FormState {
   title: string;
@@ -58,6 +63,20 @@ function toFormState(trade: Trade): FormState {
 
 const num = (v: string): number | null => (v.trim() === "" ? null : Number(v));
 
+/**
+ * Manuel PnL "override edildi mi" bilgisi veritabaninda tutulmuyor — kayitli PnL
+ * ile fiyat alanlarindan hesaplanan PnL'i karsilastirip geri turetiyoruz.
+ * Ikisi esitse zaten override etmenin bir anlami olmadigi icin bu ayrim guvenli.
+ * Bu geri yukleme olmadan, manuel PnL'li bir trade acilip kaydedildiginde
+ * girilen deger sessizce otomatik hesapla eziliyordu.
+ */
+function detectPnlOverride(trade: Trade): string | null {
+  if (trade.pnL === null) return null;
+  const auto = computePnl(trade.direction, trade.entryPrice, trade.exitPrice, trade.positionSize);
+  if (auto !== null && Math.abs(auto - trade.pnL) < 1e-9) return null;
+  return String(trade.pnL);
+}
+
 export default function TradePanel({
   trade,
   open,
@@ -88,7 +107,7 @@ export default function TradePanel({
   useEffect(() => {
     if (!open) return;
     setForm(trade ? toFormState(trade) : emptyForm);
-    setPnlOverride(null);
+    setPnlOverride(trade ? detectPnlOverride(trade) : null);
     setChartFile(null);
     setPnlFile(null);
     setRemoveChart(false);
